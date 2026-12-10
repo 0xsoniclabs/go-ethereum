@@ -294,8 +294,12 @@ func RunPrecompiledContract(stateDB StateDB, p PrecompiledContract, address comm
 	// Gas accounting and state touching above are identical on hit and miss,
 	// only the recomputation is skipped.
 	if cache != nil {
-		if key, ok := precompileCacheKey(p, input); ok {
-			scope := precompileCacheScope{activePrecompiledContracts(rules), address}
+		// Sonic: precompiles added through vm.Config.Precompiles are not cached, the
+		// scope does not tell different implementations at one address apart.
+		set := activePrecompiledContracts(rules)
+		_, inForkSet := (*set)[address]
+		if key, ok := precompileCacheKey(p, input); ok && inForkSet {
+			scope := precompileCacheScope{set, address}
 			if output, ok := cache.load(scope, key); ok {
 				return output, gas, nil
 			}

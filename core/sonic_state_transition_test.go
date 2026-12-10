@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"slices"
 	"testing"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -524,6 +525,23 @@ func TestStateTransition_GasTipPaymentToCoinbaseCanBeSkipped(t *testing.T) {
 	}
 }
 
+func TestStateTransition_ConfigPrecompilesAreWarm(t *testing.T) {
+	added := common.Address{0x42}
+	config := vm.Config{Precompiles: vm.PrecompiledContracts{added: nil}}
+	db := &prepareRecordingStateDB{}
+	_, err := runTestTransactionOnStateDB(&Message{GasLimit: 100_000}, config, chainConfigUpTo(prague), db)
+	if err != nil {
+		t.Fatalf("transaction failed: %v", err)
+	}
+	if !slices.Contains(db.precompiles, added) {
+		t.Errorf("expected %v among the precompiles handed to Prepare, got %v", added, db.precompiles)
+	}
+	ecrecover := common.BytesToAddress([]byte{0x01})
+	if !slices.Contains(db.precompiles, ecrecover) {
+		t.Errorf("expected the fork's precompiles to stay warm, got %v", db.precompiles)
+	}
+}
+
 ///////////////////////////
 // Helper functions
 
@@ -778,4 +796,15 @@ func (db *codeStateDB) GetCodeHash(addr common.Address) common.Hash {
 		return common.Hash{}
 	}
 	return crypto.Keccak256Hash(db.code)
+}
+
+// prepareRecordingStateDB is a dummyStateDB recording the precompiles handed to
+// Prepare.
+type prepareRecordingStateDB struct {
+	dummyStateDB
+	precompiles []common.Address
+}
+
+func (db *prepareRecordingStateDB) Prepare(_ params.Rules, _, _ common.Address, _ *common.Address, precompiles []common.Address, _ types.AccessList) {
+	db.precompiles = precompiles
 }
