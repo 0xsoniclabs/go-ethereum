@@ -51,6 +51,7 @@ const registryMaintenanceHint = "If this change is intended, update the registry
 // upstream code was modified to consult it.
 var sonicConfigFields = map[string]reflect.Type{
 	"StatePrecompiles":                reflect.TypeOf(map[common.Address]PrecompiledStateContract(nil)),
+	"Precompiles":                     reflect.TypeOf(PrecompiledContracts(nil)),
 	"Interpreter":                     reflect.TypeOf(InterpreterFactory(nil)),
 	"InterpreterForTracing":           reflect.TypeOf(InterpreterFactory(nil)),
 	"ChargeExcessGas":                 reflect.TypeOf(false),
@@ -349,6 +350,32 @@ var sonicHookSites = []hookSite{
 		match: callTo("statePrecompile"),
 	},
 	{
+		hook: "Config.Precompiles",
+		wiring: "consulted four times in core/vm: a length check and the merge into the " +
+			"fork's set in NewEVM (core/vm/evm.go), and a length check and the address " +
+			"listing in EVM.ActivePrecompiles (core/vm/sonic_precompiles.go)",
+		dirs:  []string{coreVmDir},
+		count: 4,
+		match: sonicFieldRef("Precompiles"),
+	},
+	{
+		hook: "EVM.ActivePrecompiles",
+		wiring: "called once, from stateTransition.execute (core/state_transition.go), to " +
+			"hand the warm precompile addresses to StateDB.Prepare",
+		dirs:  []string{coreDir},
+		count: 1,
+		match: callTo("ActivePrecompiles"),
+	},
+	{
+		hook: "vm.ActivePrecompiles in core",
+		wiring: "not called in package core: it lists the fork's precompiles only, so " +
+			"warming through it would leave the ones added through Config.Precompiles " +
+			"cold; use EVM.ActivePrecompiles",
+		dirs:  []string{coreDir},
+		count: 0,
+		match: qualifiedCall("vm", "ActivePrecompiles"),
+	},
+	{
 		hook:   "Config.Interpreter",
 		wiring: "consulted twice - a nil check and a call - in getInterpreter (core/vm/sonic_tosca_integration.go)",
 		dirs:   []string{coreVmDir},
@@ -498,6 +525,7 @@ func TestSonicHookRegistry_EveryCallEntryPointStillDispatches(t *testing.T) {
 // exactly these; nothing checks that, so keep the two in sync by hand.
 var sonicHookTestPrefixes = []string{
 	"TestCallInterceptor_",
+	"TestConfigPrecompiles_",
 	"TestCustomCodeSize_",
 	"TestEthTransferLogs",
 	"TestGetInterpreter_",
@@ -548,6 +576,13 @@ var sonicHookTests = map[string][]string{
 		"TestStatePrecompiles_RegisteredContractIsDispatchedTo",
 		"TestStatePrecompiles_UnregisteredAddressKeepsVanillaBehavior",
 		"TestStatePrecompiles_LookupOnAnUnsetMap",
+	},
+	"Config.Precompiles": {
+		"TestConfigPrecompiles_AreDispatchedFromEveryCallKind",
+		"TestConfigPrecompiles_ExtendTheForkSet",
+		"TestConfigPrecompiles_UnsetKeepsVanillaBehavior",
+		"TestConfigPrecompiles_ActivePrecompilesListsTheAddedOnes",
+		"TestStateTransition_ConfigPrecompilesAreWarm",
 	},
 	"Config.Interpreter and Config.InterpreterForTracing": {
 		"TestGetInterpreter_ProducesInterpretersBasedOnConfiguration",

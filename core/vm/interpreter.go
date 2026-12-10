@@ -42,6 +42,7 @@ type Config struct {
 	// pinned by a hook-liveness test - see SONIC_HOOKS.md.
 
 	StatePrecompiles map[common.Address]PrecompiledStateContract // Custom precompiled contracts with state access
+	Precompiles      PrecompiledContracts                        // Custom precompiled contracts added to the fork's set, at addresses it leaves free
 
 	Interpreter           InterpreterFactory // The interpreter implementation to use for non-tracing executions. If nil, EVMInterpreter will be used.
 	InterpreterForTracing InterpreterFactory // The interpreter implementation to use for tracing executions. If nil, Interpreter will be used.

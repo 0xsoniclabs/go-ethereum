@@ -18,6 +18,7 @@ package vm
 
 import (
 	"errors"
+	"maps"
 	"math/big"
 	"sync/atomic"
 
@@ -171,6 +172,11 @@ func NewEVM(blockCtx BlockContext, statedb StateDB, chainConfig *params.ChainCon
 		arena:       newArena(),
 	}
 	evm.precompiles = *activePrecompiledContracts(evm.chainRules)
+	// Sonic: add the precompiles registered through Config.Precompiles.
+	if len(config.Precompiles) > 0 {
+		evm.precompiles = maps.Clone(evm.precompiles)
+		maps.Copy(evm.precompiles, config.Precompiles)
+	}
 
 	switch {
 	case evm.chainRules.IsBogota:
