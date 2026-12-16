@@ -46,6 +46,12 @@ type Config struct {
 	Interpreter           InterpreterFactory // The interpreter implementation to use for non-tracing executions. If nil, EVMInterpreter will be used.
 	InterpreterForTracing InterpreterFactory // The interpreter implementation to use for tracing executions. If nil, Interpreter will be used.
 
+	// CheckCall, if set, is called with the snapshot of every call or creation
+	// that ran without error. If it returns nil, the call succeeds; otherwise it
+	// reverts with the returned data, even if empty. Skipped are zero-value Calls
+	// to missing accounts (EIP-158) and calls handled by a CallInterceptor.
+	CheckCall func(snapshot int) (revertData []byte)
+
 	ChargeExcessGas                 bool // if enabled, 10% of excessive gas is charged for the execution
 	IgnoreGasFeeCap                 bool // if enabled, gas fee cap is ignored
 	InsufficientBalanceIsNotAnError bool // if enabled, insufficient balance is treated as a revert, not an execution error on the top level

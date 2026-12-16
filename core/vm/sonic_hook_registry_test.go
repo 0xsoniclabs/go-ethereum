@@ -53,6 +53,7 @@ var sonicConfigFields = map[string]reflect.Type{
 	"StatePrecompiles":                reflect.TypeOf(map[common.Address]PrecompiledStateContract(nil)),
 	"Interpreter":                     reflect.TypeOf(InterpreterFactory(nil)),
 	"InterpreterForTracing":           reflect.TypeOf(InterpreterFactory(nil)),
+	"CheckCall":                       reflect.TypeOf((func(int) []byte)(nil)),
 	"ChargeExcessGas":                 reflect.TypeOf(false),
 	"IgnoreGasFeeCap":                 reflect.TypeOf(false),
 	"InsufficientBalanceIsNotAnError": reflect.TypeOf(false),
@@ -371,6 +372,20 @@ var sonicHookSites = []hookSite{
 		match: callTo("getInterpreter"),
 	},
 	{
+		hook:   "Config.CheckCall",
+		wiring: "consulted twice - a nil check and a call - in EVM.checkCall (core/vm/sonic_check_call.go)",
+		dirs:   []string{coreVmDir},
+		count:  2,
+		match:  sonicFieldRef("CheckCall"),
+	},
+	{
+		hook:   "EVM.checkCall",
+		wiring: "called five times in core/vm/evm.go, at the end of Call, CallCode, DelegateCall, StaticCall and create",
+		dirs:   []string{coreVmDir},
+		count:  5,
+		match:  callTo("checkCall"),
+	},
+	{
 		hook: "discfilter.Banned",
 		wiring: "called three times: in UDPv4.handleFindnode (p2p/discover/v4_udp.go), " +
 			"UDPv5.collectTableNodes (p2p/discover/v5_udp.go) and Server.postHandshakeChecks " +
@@ -498,6 +513,7 @@ func TestSonicHookRegistry_EveryCallEntryPointStillDispatches(t *testing.T) {
 // exactly these; nothing checks that, so keep the two in sync by hand.
 var sonicHookTestPrefixes = []string{
 	"TestCallInterceptor_",
+	"TestCheckCall_",
 	"TestCustomCodeSize_",
 	"TestEthTransferLogs",
 	"TestGetInterpreter_",
@@ -551,6 +567,13 @@ var sonicHookTests = map[string][]string{
 	},
 	"Config.Interpreter and Config.InterpreterForTracing": {
 		"TestGetInterpreter_ProducesInterpretersBasedOnConfiguration",
+	},
+	"Config.CheckCall": {
+		"TestCheckCall_RevertsSuccessfulCallIfHookReturnsData",
+		"TestCheckCall_RevertsEveryKindOfCallIfHookReturnsData",
+		"TestCheckCall_ChecksNestedCalls",
+		"TestCheckCall_DoesNotCheckFailedCalls",
+		"TestCheckCall_DoesNotCheckZeroValueCallsToMissingAccounts",
 	},
 	"EVM.CallInterceptor": {
 		"TestCallInterceptor_EveryEntryPointDispatchesToTheInterceptor",

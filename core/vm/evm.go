@@ -373,6 +373,7 @@ func (evm *EVM) Call(caller common.Address, addr common.Address, input []byte, g
 			gas = contract.Gas
 		}
 	}
+	ret, err = evm.checkCall(snapshot, ret, err) // Sonic: see Config.CheckCall
 
 	// Calculate the remaining gas at the end of frame
 	exitGas := gas.Exit(err)
@@ -423,6 +424,7 @@ func (evm *EVM) CallCode(caller common.Address, addr common.Address, input []byt
 		ret, err = evm.Run(contract, input, false)
 		gas = contract.Gas
 	}
+	ret, err = evm.checkCall(snapshot, ret, err) // Sonic: see Config.CheckCall
 
 	// Calculate the remaining gas at the end of frame
 	exitGas := gas.Exit(err)
@@ -466,6 +468,7 @@ func (evm *EVM) DelegateCall(originCaller common.Address, caller common.Address,
 		ret, err = evm.Run(contract, input, false)
 		gas = contract.Gas
 	}
+	ret, err = evm.checkCall(snapshot, ret, err) // Sonic: see Config.CheckCall
 
 	// Calculate the remaining gas at the end of frame
 	exitGas := gas.Exit(err)
@@ -517,6 +520,7 @@ func (evm *EVM) StaticCall(caller common.Address, addr common.Address, input []b
 		ret, err = evm.Run(contract, input, true)
 		gas = contract.Gas
 	}
+	ret, err = evm.checkCall(snapshot, ret, err) // Sonic: see Config.CheckCall
 
 	// Calculate the remaining gas at the end of frame
 	exitGas := gas.Exit(err)
@@ -688,6 +692,7 @@ func (evm *EVM) create(caller common.Address, code []byte, gas GasBudget, value 
 	contract.IsDeployment = true
 
 	ret, err = evm.initNewContract(contract, address)
+	ret, err = evm.checkCall(snapshot, ret, err) // Sonic: see Config.CheckCall
 
 	// Special case: ErrCodeStoreOutOfGas pre-Homestead does NOT roll back
 	// state and gas is preserved (i.e., treated as success).
