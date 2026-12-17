@@ -520,6 +520,7 @@ func (evm *EVM) StaticCall(caller common.Address, addr common.Address, input []b
 		ret, err = evm.Run(contract, input, true)
 		gas = contract.Gas
 	}
+	ret, err = evm.checkCall(snapshot, ret, err) // Sonic: see Config.CheckCall
 
 	// Calculate the remaining gas at the end of frame
 	exitGas := gas.Exit(err)

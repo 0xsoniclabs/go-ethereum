@@ -14,8 +14,7 @@ import (
 // This file pins the Config.CheckCall hook: it is asked once about every call and
 // creation that ran without error, given that call's snapshot. If it rejects the
 // call, its revert data is returned, the state is undone and the gas left is kept.
-// Static calls and Calls that do nothing because the account is missing are not
-// checked.
+// Calls that do nothing because the account is missing are not checked.
 
 func TestCheckCall_RevertsSuccessfulCallIfHookReturnsData(t *testing.T) {
 	ret := []byte("ret")
@@ -50,7 +49,7 @@ func TestCheckCall_RevertsSuccessfulCallIfHookReturnsData(t *testing.T) {
 	}
 }
 
-func TestCheckCall_RevertsEveryCallThatCanChangeTheState(t *testing.T) {
+func TestCheckCall_RevertsEveryKindOfCallIfHookReturnsData(t *testing.T) {
 	slot, value, revertData := common.Hash{}, common.Hash{31: 1}, []byte("rejected")
 	withoutCode, statePrecompile := common.Address{0x04}, common.Address{0x05}
 	entryPoints := slices.Concat(
@@ -88,15 +87,16 @@ func TestCheckCall_RevertsEveryCallThatCanChangeTheState(t *testing.T) {
 	)
 	rejections := map[string]bool{"accepted": false, "rejected": true}
 	for _, entryPoint := range entryPoints {
+		// spends state gas by storing to slot 1, which a static call cannot do
+		code := []byte{byte(PUSH1), 1, byte(PUSH1), 1, byte(SSTORE)}
 		if entryPoint.name == "StaticCall" {
-			continue // cannot change the state
+			code = []byte{byte(STOP)}
 		}
 		for name, reject := range rejections {
 			t.Run(entryPoint.name+" "+name, func(t *testing.T) {
 				evm := amsterdam8037EVM(newCallInterceptorTestEvm(t).StateDB)
 				evm.StateDB.AddBalance(interceptorCaller, uint256.NewInt(1), tracing.BalanceChangeUnspecified)
-				// spends state gas by storing to slot 1
-				evm.StateDB.SetCode(interceptorTarget, []byte{byte(PUSH1), 1, byte(PUSH1), 1, byte(SSTORE)}, tracing.CodeChangeUnspecified)
+				evm.StateDB.SetCode(interceptorTarget, code, tracing.CodeChangeUnspecified)
 				evm.Config.StatePrecompiles = map[common.Address]PrecompiledStateContract{statePrecompile: &statePrecompileStub{}}
 				previous, checked := evm.StateDB.Snapshot(), 0
 				evm.Config.CheckCall = func(snapshot int) []byte {
@@ -137,32 +137,6 @@ func TestCheckCall_RevertsEveryCallThatCanChangeTheState(t *testing.T) {
 				}
 			})
 		}
-	}
-}
-
-func TestCheckCall_ChecksCallsNestedInAStaticCall(t *testing.T) {
-	outer := common.Address{0x04}
-	// calls interceptorTarget without gas or value and returns whether it succeeded
-	code := slices.Concat(
-		bytes.Repeat([]byte{byte(PUSH1), 0}, 5), []byte{byte(PUSH20)}, interceptorTarget[:],
-		[]byte{byte(PUSH1), 0, byte(CALL), byte(PUSH1), 0, byte(MSTORE), byte(PUSH1), 32, byte(PUSH1), 0, byte(RETURN)},
-	)
-	for name, test := range map[string]struct {
-		revertData []byte
-		success    byte
-	}{
-		"accepted": {nil, 1},
-		"rejected": {[]byte("rejected"), 0},
-	} {
-		t.Run(name, func(t *testing.T) {
-			evm := newCallInterceptorTestEvm(t)
-			evm.StateDB.SetCode(outer, code, tracing.CodeChangeUnspecified)
-			evm.Config.CheckCall = func(int) []byte { return test.revertData }
-			ret, _, err := evm.StaticCall(interceptorCaller, outer, nil, interceptorSuppliedGas)
-			if err != nil || !bytes.Equal(ret, common.LeftPadBytes([]byte{test.success}, 32)) {
-				t.Errorf("expected the nested call to return %d, got %x and error %v", test.success, ret, err)
-			}
-		})
 	}
 }
 

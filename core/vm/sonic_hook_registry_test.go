@@ -380,9 +380,9 @@ var sonicHookSites = []hookSite{
 	},
 	{
 		hook:   "EVM.checkCall",
-		wiring: "called four times in core/vm/evm.go, at the end of Call, CallCode, DelegateCall and create",
+		wiring: "called five times in core/vm/evm.go, at the end of Call, CallCode, DelegateCall, StaticCall and create",
 		dirs:   []string{coreVmDir},
-		count:  4,
+		count:  5,
 		match:  callTo("checkCall"),
 	},
 	{
@@ -570,8 +570,7 @@ var sonicHookTests = map[string][]string{
 	},
 	"Config.CheckCall": {
 		"TestCheckCall_RevertsSuccessfulCallIfHookReturnsData",
-		"TestCheckCall_RevertsEveryCallThatCanChangeTheState",
-		"TestCheckCall_ChecksCallsNestedInAStaticCall",
+		"TestCheckCall_RevertsEveryKindOfCallIfHookReturnsData",
 		"TestCheckCall_DoesNotCheckFailedCalls",
 		"TestCheckCall_DoesNotCheckZeroValueCallsToMissingAccounts",
 	},
