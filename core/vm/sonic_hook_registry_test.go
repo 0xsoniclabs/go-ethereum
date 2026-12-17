@@ -569,7 +569,7 @@ var sonicHookTests = map[string][]string{
 		"TestGetInterpreter_ProducesInterpretersBasedOnConfiguration",
 	},
 	"Config.CheckCall": {
-		"TestCheckCall_RevertsOnlySuccessesTheHookRejects",
+		"TestCheckCall_RevertsSuccessfulCallIfHookReturnsData",
 		"TestCheckCall_RevertsEveryCallThatCanChangeTheState",
 		"TestCheckCall_ChecksCallsNestedInAStaticCall",
 		"TestCheckCall_DoesNotCheckFailedCalls",

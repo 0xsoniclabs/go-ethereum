@@ -17,7 +17,7 @@ import (
 // Static calls and Calls that do nothing because the account is missing are not
 // checked.
 
-func TestCheckCall_RevertsOnlySuccessesTheHookRejects(t *testing.T) {
+func TestCheckCall_RevertsSuccessfulCallIfHookReturnsData(t *testing.T) {
 	ret := []byte("ret")
 	failure := errors.New("failed")
 	returning := func(revertData []byte) func(int) []byte {
