@@ -571,6 +571,7 @@ var sonicHookTests = map[string][]string{
 	"Config.CheckCall": {
 		"TestCheckCall_RevertsSuccessfulCallIfHookReturnsData",
 		"TestCheckCall_RevertsEveryKindOfCallIfHookReturnsData",
+		"TestCheckCall_ChecksNestedCalls",
 		"TestCheckCall_DoesNotCheckFailedCalls",
 		"TestCheckCall_DoesNotCheckZeroValueCallsToMissingAccounts",
 	},

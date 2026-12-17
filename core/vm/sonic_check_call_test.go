@@ -140,6 +140,37 @@ func TestCheckCall_RevertsEveryKindOfCallIfHookReturnsData(t *testing.T) {
 	}
 }
 
+func TestCheckCall_ChecksNestedCalls(t *testing.T) {
+	outer := common.Address{0x04}
+	// calls interceptorTarget without gas or value and returns whether it succeeded
+	code := slices.Concat(
+		bytes.Repeat([]byte{byte(PUSH1), 0}, 5), []byte{byte(PUSH20)}, interceptorTarget[:],
+		[]byte{byte(PUSH1), 0, byte(CALL), byte(PUSH1), 0, byte(MSTORE), byte(PUSH1), 32, byte(PUSH1), 0, byte(RETURN)},
+	)
+	for name, test := range map[string]struct {
+		revertData []byte
+		success    byte
+	}{
+		"accepted": {nil, 1},
+		"rejected": {[]byte("rejected"), 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			evm := newCallInterceptorTestEvm(t)
+			evm.StateDB.SetCode(outer, code, tracing.CodeChangeUnspecified)
+			evm.Config.CheckCall = func(int) []byte {
+				if evm.depth == 0 {
+					return nil // the outer call
+				}
+				return test.revertData
+			}
+			ret, _, err := evm.Call(interceptorCaller, outer, nil, interceptorSuppliedGas, uint256.NewInt(0))
+			if err != nil || !bytes.Equal(ret, common.LeftPadBytes([]byte{test.success}, 32)) {
+				t.Errorf("expected the nested call to return %d, got %x and error %v", test.success, ret, err)
+			}
+		})
+	}
+}
+
 func TestCheckCall_DoesNotCheckFailedCalls(t *testing.T) {
 	for _, entryPoint := range evmCallEntryPoints {
 		if entryPoint.createsAddress {
