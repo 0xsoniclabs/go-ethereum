@@ -859,6 +859,8 @@ func (evm *EVM) GetVMContext() *tracing.VMContext {
 		Random:      evm.Context.Random,
 		BaseFee:     evm.Context.BaseFee,
 		StateDB:     statedb,
+
+		ActivePrecompiles: evm.ActivePrecompiles(), // Sonic: see tracing.VMContext
 	}
 }
 

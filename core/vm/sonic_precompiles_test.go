@@ -162,6 +162,13 @@ func TestConfigPrecompiles_ActivePrecompilesListsTheAddedOnes(t *testing.T) {
 	}
 }
 
+func TestConfigPrecompiles_VMContextListsTheActivePrecompiles(t *testing.T) {
+	evm := newConfigPrecompilesTestEvm(t, PrecompiledContracts{{0x42}: precompileStub{}})
+	if got, want := evm.GetVMContext().ActivePrecompiles, evm.ActivePrecompiles(); !slices.Equal(got, want) {
+		t.Errorf("expected tracers to be handed %v, got %v", want, got)
+	}
+}
+
 func newConfigPrecompilesTestEvm(t *testing.T, precompiles PrecompiledContracts) *EVM {
 	t.Helper()
 	stateDB, err := state.New(types.EmptyRootHash, state.NewDatabaseForTesting())
