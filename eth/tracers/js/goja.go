@@ -109,10 +109,12 @@ func fromBuf(vm *goja.Runtime, bufType goja.Value, buf goja.Value, allowString b
 
 // jsTracer is an implementation of the Tracer interface which evaluates
 // JS functions on the relevant EVM hooks. It uses Goja as its JS engine.
+//
+// Sonic: upstream's chainConfig field is dropped; OnTxStart takes the
+// precompiles from tracing.VMContext.
 type jsTracer struct {
 	vm                *goja.Runtime
 	env               *tracing.VMContext
-	chainConfig       *params.ChainConfig
 	toBig             toBigFn               // Converts a hex string into a JS bigint
 	toBuf             toBufFn               // Converts a []byte into a JS buffer
 	fromBuf           fromBufFn             // Converts an array, hex string or Uint8Array to a []byte
@@ -154,9 +156,8 @@ func newJsTracer(code string, ctx *tracers.Context, cfg json.RawMessage, chainCo
 	// By default field names are exported to JS as is, i.e. capitalized.
 	vm.SetFieldNameMapper(goja.UncapFieldNameMapper())
 	t := &jsTracer{
-		vm:          vm,
-		ctx:         make(map[string]goja.Value),
-		chainConfig: chainConfig,
+		vm:  vm,
+		ctx: make(map[string]goja.Value),
 	}
 
 	t.setTypeConverters()
@@ -256,8 +257,8 @@ func (t *jsTracer) OnTxStart(env *tracing.VMContext, tx *types.Transaction, from
 	db := &dbObj{db: env.StateDB, vm: t.vm, toBig: t.toBig, toBuf: t.toBuf, fromBuf: t.fromBuf}
 	t.dbValue = db.setupObject()
 	// Update list of precompiles based on current block
-	rules := t.chainConfig.Rules(env.BlockNumber, env.Random != nil, env.Time)
-	t.activePrecompiles = vm.ActivePrecompiles(rules)
+	// Sonic: taken from the EVM, which also knows those of vm.Config.Precompiles.
+	t.activePrecompiles = env.ActivePrecompiles
 	t.ctx["block"] = t.vm.ToValue(t.env.BlockNumber.Uint64())
 	t.ctx["gas"] = t.vm.ToValue(tx.Gas())
 	gasTip, _ := tx.EffectiveGasTip(env.BaseFee)

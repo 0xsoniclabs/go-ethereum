@@ -51,6 +51,7 @@ const registryMaintenanceHint = "If this change is intended, update the registry
 // upstream code was modified to consult it.
 var sonicConfigFields = map[string]reflect.Type{
 	"StatePrecompiles":                reflect.TypeOf(map[common.Address]PrecompiledStateContract(nil)),
+	"Precompiles":                     reflect.TypeOf(PrecompiledContracts(nil)),
 	"Interpreter":                     reflect.TypeOf(InterpreterFactory(nil)),
 	"InterpreterForTracing":           reflect.TypeOf(InterpreterFactory(nil)),
 	"CheckCall":                       reflect.TypeOf((func(int) []byte)(nil)),
@@ -177,12 +178,16 @@ func assertFieldSet(
 
 // Package directories scanned by the registry, relative to this package.
 const (
-	coreVmDir       = "."
-	coreDir         = ".."
-	coreTypesDir    = "../types"
-	p2pDir          = "../../p2p"
-	p2pDiscoverDir  = "../../p2p/discover"
-	rpcTestUtilsDir = "../../rpc/rpc_test_utils"
+	coreVmDir           = "."
+	coreDir             = ".."
+	coreTypesDir        = "../types"
+	ethTracersJsDir     = "../../eth/tracers/js"
+	ethTracersLiveDir   = "../../eth/tracers/live"
+	ethTracersLoggerDir = "../../eth/tracers/logger"
+	ethTracersNativeDir = "../../eth/tracers/native"
+	p2pDir              = "../../p2p"
+	p2pDiscoverDir      = "../../p2p/discover"
+	rpcTestUtilsDir     = "../../rpc/rpc_test_utils"
 )
 
 // hookSite states how many places in the source tree reference a given hook.
@@ -350,6 +355,41 @@ var sonicHookSites = []hookSite{
 		match: callTo("statePrecompile"),
 	},
 	{
+		hook: "Config.Precompiles",
+		wiring: "consulted four times in core/vm: a length check and the merge into the " +
+			"fork's set in NewEVM (core/vm/evm.go), and a length check and the address " +
+			"listing in EVM.ActivePrecompiles (core/vm/sonic_precompiles.go)",
+		dirs:  []string{coreVmDir},
+		count: 4,
+		match: sonicFieldRef("Precompiles"),
+	},
+	{
+		hook: "EVM.ActivePrecompiles",
+		wiring: "called once, from stateTransition.execute (core/state_transition.go), to " +
+			"hand the warm precompile addresses to StateDB.Prepare",
+		dirs:  []string{coreDir},
+		count: 1,
+		match: callTo("ActivePrecompiles"),
+	},
+	{
+		hook: "vm.ActivePrecompiles in core",
+		wiring: "not called in package core: it lists the fork's precompiles only, so " +
+			"warming through it would leave the ones added through Config.Precompiles " +
+			"cold; use EVM.ActivePrecompiles",
+		dirs:  []string{coreDir},
+		count: 0,
+		match: qualifiedCall("vm", "ActivePrecompiles"),
+	},
+	{
+		hook: "vm.ActivePrecompiles in tracers",
+		wiring: "not called by the tracers: it lists the fork's precompiles only, so a " +
+			"tracer listing them through it would miss the ones added through " +
+			"Config.Precompiles; use tracing.VMContext.ActivePrecompiles",
+		dirs:  []string{ethTracersJsDir, ethTracersLiveDir, ethTracersLoggerDir, ethTracersNativeDir},
+		count: 0,
+		match: qualifiedCall("vm", "ActivePrecompiles"),
+	},
+	{
 		hook:   "Config.Interpreter",
 		wiring: "consulted twice - a nil check and a call - in getInterpreter (core/vm/sonic_tosca_integration.go)",
 		dirs:   []string{coreVmDir},
@@ -514,6 +554,7 @@ func TestSonicHookRegistry_EveryCallEntryPointStillDispatches(t *testing.T) {
 var sonicHookTestPrefixes = []string{
 	"TestCallInterceptor_",
 	"TestCheckCall_",
+	"TestConfigPrecompiles_",
 	"TestCustomCodeSize_",
 	"TestEthTransferLogs",
 	"TestGetInterpreter_",
@@ -565,6 +606,20 @@ var sonicHookTests = map[string][]string{
 		"TestStatePrecompiles_UnregisteredAddressKeepsVanillaBehavior",
 		"TestStatePrecompiles_LookupOnAnUnsetMap",
 	},
+	"Config.Precompiles": {
+		"TestConfigPrecompiles_AreDispatchedFromEveryCallKind",
+		"TestConfigPrecompiles_ExtendTheForkSet",
+		"TestConfigPrecompiles_UnsetKeepsVanillaBehavior",
+		"TestConfigPrecompiles_ActivePrecompilesListsTheAddedOnes",
+		"TestConfigPrecompiles_DoNotShareCachedResults",
+		"TestStateTransition_ConfigPrecompilesAreWarm",
+	},
+	"tracing.VMContext.ActivePrecompiles (core/tracing, eth/tracers)": {
+		"TestConfigPrecompiles_VMContextListsTheActivePrecompiles",
+		"TestConfigPrecompiles_FourByteTracerSkipsCallsToThem",
+		"TestConfigPrecompiles_FlatCallTracerSkipsCallsToThem",
+		"TestConfigPrecompiles_JsTracerRecognizesThem",
+	},
 	"Config.Interpreter and Config.InterpreterForTracing": {
 		"TestGetInterpreter_ProducesInterpretersBasedOnConfiguration",
 	},
@@ -605,7 +660,7 @@ var sonicHookTests = map[string][]string{
 
 func TestSonicHookRegistry_EveryHookStillHasAPinningTest(t *testing.T) {
 	present := map[string]bool{}
-	for _, dir := range []string{coreVmDir, coreDir, coreTypesDir, rpcTestUtilsDir} {
+	for _, dir := range []string{coreVmDir, coreDir, coreTypesDir, ethTracersJsDir, ethTracersNativeDir, rpcTestUtilsDir} {
 		for _, file := range parseTestSources(t, dir) {
 			for _, decl := range file.Decls {
 				if function, ok := decl.(*ast.FuncDecl); ok && function.Recv == nil {

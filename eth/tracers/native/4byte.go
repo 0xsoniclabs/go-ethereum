@@ -48,20 +48,21 @@ func init() {
 //	  0xadf59f99-288: 1,
 //	  0xc281d19e-0: 1
 //	}
+//
+// Sonic: upstream's chainConfig field is dropped; OnTxStart takes the
+// precompiles from tracing.VMContext.
 type fourByteTracer struct {
 	ids               map[string]int        // ids aggregates the 4byte ids found
 	interrupt         atomic.Bool           // Atomic flag to signal execution interruption
 	reason            atomic.Pointer[error] // Reason for the interruption, populated by Stop
-	chainConfig       *params.ChainConfig
-	activePrecompiles []common.Address // Updated on tx start based on given rules
+	activePrecompiles []common.Address      // Updated on tx start based on given rules
 }
 
 // newFourByteTracer returns a native go tracer which collects
 // 4 byte-identifiers of a tx, and implements vm.EVMLogger.
 func newFourByteTracer(ctx *tracers.Context, cfg json.RawMessage, chainConfig *params.ChainConfig) (*tracers.Tracer, error) {
 	t := &fourByteTracer{
-		ids:         make(map[string]int),
-		chainConfig: chainConfig,
+		ids: make(map[string]int),
 	}
 	return &tracers.Tracer{
 		Hooks: &tracing.Hooks{
@@ -91,8 +92,8 @@ func (t *fourByteTracer) store(id []byte, size int) {
 
 func (t *fourByteTracer) OnTxStart(env *tracing.VMContext, tx *types.Transaction, from common.Address) {
 	// Update list of precompiles based on current block
-	rules := t.chainConfig.Rules(env.BlockNumber, env.Random != nil, env.Time)
-	t.activePrecompiles = vm.ActivePrecompiles(rules)
+	// Sonic: taken from the EVM, which also knows those of vm.Config.Precompiles.
+	t.activePrecompiles = env.ActivePrecompiles
 }
 
 // OnEnter is called when EVM enters a new scope (via call, create or selfdestruct).

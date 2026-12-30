@@ -113,10 +113,12 @@ type flatCallResultMarshaling struct {
 
 // flatCallTracer reports call frame information of a tx in a flat format, i.e.
 // as opposed to the nested format of `callTracer`.
+//
+// Sonic: upstream's chainConfig field is dropped; OnTxStart takes the
+// precompiles from tracing.VMContext.
 type flatCallTracer struct {
 	tracer            *callTracer
 	config            flatCallTracerConfig
-	chainConfig       *params.ChainConfig
 	ctx               *tracers.Context // Holds tracer context data
 	interrupt         atomic.Bool      // Atomic flag to signal execution interruption
 	activePrecompiles []common.Address // Updated on tx start based on given rules
@@ -141,7 +143,7 @@ func newFlatCallTracer(ctx *tracers.Context, cfg json.RawMessage, chainConfig *p
 		return nil, err
 	}
 
-	ft := &flatCallTracer{tracer: t, ctx: ctx, config: config, chainConfig: chainConfig}
+	ft := &flatCallTracer{tracer: t, ctx: ctx, config: config}
 	return &tracers.Tracer{
 		Hooks: &tracing.Hooks{
 			OnTxStart: ft.OnTxStart,
@@ -207,8 +209,8 @@ func (t *flatCallTracer) OnTxStart(env *tracing.VMContext, tx *types.Transaction
 	}
 	t.tracer.OnTxStart(env, tx, from)
 	// Update list of precompiles based on current block
-	rules := t.chainConfig.Rules(env.BlockNumber, env.Random != nil, env.Time)
-	t.activePrecompiles = vm.ActivePrecompiles(rules)
+	// Sonic: taken from the EVM, which also knows those of vm.Config.Precompiles.
+	t.activePrecompiles = env.ActivePrecompiles
 }
 
 func (t *flatCallTracer) OnTxEnd(receipt *types.Receipt, err error) {

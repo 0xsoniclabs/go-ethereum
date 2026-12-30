@@ -68,6 +68,10 @@ type VMContext struct {
 
 	// StateDB provides read access to the state being executed on.
 	StateDB StateDB
+
+	// Sonic: the addresses of the fork's precompiles and those added through
+	// vm.Config.Precompiles, which tracers cannot derive from the chain config.
+	ActivePrecompiles []common.Address
 }
 
 // BlockEvent is emitted upon tracing an incoming block.
