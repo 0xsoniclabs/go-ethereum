@@ -608,7 +608,8 @@ func (h *handler) handleCall(cp *callProc, msg *jsonrpcMessage) *jsonrpcMessage 
 	// runMethod span below has to descend from this context, otherwise the limit
 	// never reaches the method.
 	ctx, cancel := context.WithTimeout(cp.ctx, getExecutionTimeLimit())
-	defer cancel()
+	// Not called: canceling cp.ctx after the write releases ctx and stops its timer.
+	_ = cancel
 
 	// Start tracing span before running the method.
 	rctx, _, rSpanEnd := telemetry.StartSpanWithTracer(ctx, h.tracer(), "rpc.runMethod")
